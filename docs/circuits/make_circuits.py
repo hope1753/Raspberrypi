@@ -310,8 +310,140 @@ def lab05():
     s.save("lab05_circuit.svg")
 
 
+def lab06():
+    s = Svg(1000, 760, "실습 6 회로 구성 - 사진과 영상 촬영")
+    s.text(30, 66, "GPIO 배선이 없다. 웹캠을 USB로 연결하고, 리눅스 V4L2로 MJPEG 프레임을 받는다.", size=13, color=MUTED)
+
+    s.panel(30, 85, 940, 290, "촬영 경로 (photo, videorec)")
+    block(s, 70, 140, 220, 170, "로지텍 C270", ["USB 웹캠", "카메라가 프레임마다", "JPEG로 압축 (MJPEG)", "640x480 · 최대 30fps"])
+    block(s, 390, 140, 220, 170, "라즈베리파이 4", ["USB 2.0 포트 (검은색)", "uvcvideo 드라이버", "/dev/video0"])
+    block(s, 710, 140, 220, 170, "실습 프로그램", ["ioctl()로 형식·버퍼 설정", "mmap()으로 버퍼 공유", "photo → photo.jpg", "videorec → record.avi"])
+    s.wire((290, 225), (390, 225), color=SIG)
+    s.text(340, 215, "USB", size=13, color=SIG, anchor="middle", weight="700")
+    s.text(340, 245, "약 1MB/s", size=12, color=MUTED, anchor="middle")
+    s.wire((610, 225), (710, 225), color=SIG)
+    s.text(660, 215, "V4L2", size=13, color=SIG, anchor="middle", weight="700")
+    s.text(50, 340, "장치 경로는 v4l2-ctl --list-devices로, MJPEG 지원 해상도는 --list-formats-ext로 확인한다.", size=12, color=MUTED)
+    s.text(50, 360, "다른 프로그램(기말프로젝트 등)이 /dev/video0을 쓰는 중이면 열리지 않는다.", size=12, color=MUTED)
+
+    s.panel(30, 395, 940, 200, "버퍼 주고받기 (Streaming I/O, 버퍼 4개)")
+    ys = 470
+    for i in range(4):
+        x = 90 + i * 120
+        s.add(f'<rect x="{x}" y="{ys - 30}" width="100" height="60" rx="8" fill="#ffffff" stroke="{SIG}" stroke-width="2"/>')
+        s.text(x + 50, ys - 2, f"버퍼 #{i}", size=14, anchor="middle", weight="700")
+        s.text(x + 50, ys + 18, "mmap 공유", size=12, color=MUTED, anchor="middle")
+    s.text(590, ys - 30, "① QBUF: 빈 버퍼를 드라이버에 넘김", size=13)
+    s.text(590, ys - 6, "② 드라이버가 JPEG 프레임으로 채움", size=13)
+    s.text(590, ys + 18, "③ DQBUF: 채워진 버퍼 번호를 받음", size=13)
+    s.text(590, ys + 42, "④ 저장한 뒤 다시 QBUF (안 하면 멈춤)", size=13)
+    s.text(50, 575, "데이터를 복사하지 않고 버퍼 번호만 주고받는다. 프로그램이 한 버퍼를 쓰는 동안 드라이버는 다른 버퍼를 채운다.", size=12, color=MUTED)
+
+    s.panel(30, 615, 940, 125, "결과 확인")
+    block(s, 70, 650, 400, 70, "file photo.jpg", [], fill=PANEL)
+    s.text(270, 708, "JPEG image data 확인", size=13, color=MUTED, anchor="middle")
+    block(s, 530, 650, 400, 70, "ffprobe / ffplay record.avi", [], fill=PANEL)
+    s.text(730, 708, "프레임 수 · fps · 재생 확인", size=13, color=MUTED, anchor="middle")
+    s.save("lab06_circuit.svg")
+
+
+def final_project():
+    """기말프로젝트: 출입감지 및 추적 시스템. 핀은 access_monitor/config.py와 같다."""
+    s = Svg(1000, 1160, "기말프로젝트 회로 구성 - 출입감지 및 추적 시스템")
+    s.text(30, 66, "핀 번호는 access_monitor/config.py와 같다. 괄호 안은 40핀 헤더의 물리 핀 번호다.", size=13, color=MUTED)
+
+    # ---------------- 기본 과제 ----------------
+    s.panel(30, 85, 940, 425, "기본 과제: 감지 · 촬영 · 알림")
+
+    # PIR
+    pins = s.chip(110, 150, 140, 120, "HC-SR501 PIR",
+                  right=[("VCC", 175), ("OUT", 210), ("GND", 245)])
+    vx, vy = pins["VCC"]
+    s.wire((vx, vy), (vx + 260, vy), color=V5)
+    s.port(vx + 265, vy, "5V (핀 2)", color=V5, side="right")
+    ox, oy = pins["OUT"]
+    s.wire((ox, oy), (ox + 260, oy))
+    s.port(ox + 265, oy, "GPIO17 (핀 11)", side="right")
+    gx, gy = pins["GND"]
+    s.wire((gx, gy), (gx + 40, gy))
+    s.gnd(gx + 40, gy)
+    s.text(110, 310, "OUT은 3.3V 신호라 분압 없이 연결한다. 전원 투입 후 약 1분은 안정화 시간이다.", size=12, color=MUTED)
+
+    # 버저
+    pins = s.chip(110, 350, 140, 100, "능동 버저 모듈 (LOW 트리거)",
+                  right=[("VCC", 370), ("I/O", 400), ("GND", 430)])
+    vx, vy = pins["VCC"]
+    s.wire((vx, vy), (vx + 260, vy), color=V33)
+    s.port(vx + 265, vy, "3.3V (핀 17)", color=V33, side="right")
+    bx, by = pins["I/O"]
+    s.wire((bx, by), (bx + 260, by))
+    s.port(bx + 265, by, "GPIO27 (핀 13)", side="right")
+    nx, ny = pins["GND"]
+    s.wire((nx, ny), (nx + 40, ny))
+    s.gnd(nx + 40, ny)
+    s.text(110, 498, "LOW 트리거 모듈은 VCC를 꼭 3.3V에 연결한다. 5V에 연결하면 GPIO가 HIGH여도 버저가 계속 울린다.", size=12, color=MUTED)
+
+    # 웹캠
+    block(s, 690, 150, 240, 120, "로지텍 C270", ["USB 웹캠", "/dev/video0"])
+    s.wire((810, 270), (810, 320), color=SIG)
+    s.add(f'<rect x="700" y="320" width="220" height="44" rx="8" fill="#ffffff" stroke="{SIG}" stroke-width="2"/>')
+    s.text(810, 348, "Pi USB 2.0 포트 (검은색)", size=13, anchor="middle", weight="700", color=SIG)
+    s.text(700, 400, "USB만 연결하면 된다. GPIO 배선 없음.", size=12, color=MUTED)
+
+    # ---------------- 추가 과제 ----------------
+    s.panel(30, 530, 940, 610, "추가 과제: OLED 표시 · 팬틸트 추적")
+
+    # OLED
+    pins = s.chip(110, 595, 150, 160, "SSD1306 OLED (I2C)",
+                  right=[("VCC", 620), ("GND", 655), ("SCL", 690), ("SDA", 725)])
+    vx, vy = pins["VCC"]
+    s.wire((vx, vy), (vx + 250, vy), color=V33)
+    s.port(vx + 255, vy, "3.3V (핀 1)", color=V33, side="right")
+    gx, gy = pins["GND"]
+    s.wire((gx, gy), (gx + 250, gy))
+    s.port(gx + 255, gy, "GND (핀 9)", color=INK, side="right")
+    cx, cy = pins["SCL"]
+    s.wire((cx, cy), (cx + 250, cy))
+    s.port(cx + 255, cy, "GPIO3 SCL (핀 5)", side="right")
+    dx, dy = pins["SDA"]
+    s.wire((dx, dy), (dx + 250, dy))
+    s.port(dx + 255, dy, "GPIO2 SDA (핀 3)", side="right")
+    s.text(110, 785, "raspi-config에서 I2C를 켜고, i2cdetect -y 1에서 3c가 보이면 정상이다.", size=12, color=MUTED)
+
+    # 외부 5V 전원
+    s.add(f'<rect x="730" y="860" width="200" height="90" rx="10" fill="#fff7ed" stroke="{V5}" stroke-width="2"/>')
+    s.text(830, 890, "외부 5V 전원", size=15, anchor="middle", weight="700")
+    s.text(830, 912, "2A 이상 어댑터", size=12, color=MUTED, anchor="middle")
+    s.text(830, 932, "또는 5V 보조배터리", size=12, color=MUTED, anchor="middle")
+
+    # 서보 2개: 전원선은 GPIO 글자 오른쪽(x=700)으로 모아 외부 전원에 연결한다.
+    rail_x = 700
+    supply_y = 905
+    for name, gpio, top in [("팬 서보 MG90S (좌우)", "GPIO12 (핀 32)", 840),
+                            ("틸트 서보 MG90S (상하)", "GPIO13 (핀 33)", 1000)]:
+        pins = s.chip(110, top, 150, 105, name,
+                      right=[("신호 (주황)", top + 25), ("VCC (빨강)", top + 55), ("GND (갈색)", top + 85)])
+        sx, sy = pins["신호 (주황)"]
+        s.wire((sx, sy), (sx + 250, sy))
+        s.port(sx + 255, sy, gpio, side="right")
+        px, py = pins["VCC (빨강)"]
+        s.wire((px, py), (rail_x, py), (rail_x, supply_y), color=V5)
+        gx, gy = pins["GND (갈색)"]
+        s.wire((gx, gy), (gx + 40, gy))
+        s.gnd(gx + 40, gy)
+    s.wire((rail_x, supply_y), (730, supply_y), color=V5)
+    s.dot(rail_x, 895)
+    s.text(730, 985, "외부 전원의 −(GND)는", size=12, color=MUTED)
+    s.text(730, 1003, "반드시 Pi의 GND와 연결한다.", size=12, color=V5, weight="700")
+    s.text(730, 1025, "서보 전원을 Pi 5V 핀에서 뽑으면", size=12, color=MUTED)
+    s.text(730, 1043, "서보가 움직일 때 Pi가 재부팅될 수 있다.", size=12, color=MUTED)
+    s.save("final_project_circuit.svg")
+
+
 if __name__ == "__main__":
     lab02()
     lab03()
     lab04()
     lab05()
+    lab06()
+    final_project()

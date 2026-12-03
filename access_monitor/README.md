@@ -21,10 +21,10 @@ PIR 센서가 움직임을 감지하면 웹캠을 켜서 사람인지 확인하�
 | 부품 | 연결 |
 |---|---|
 | HC-SR501 | VCC → 5V, GND → GND, OUT → GPIO17 |
-| 능동 버저 | + → GPIO27, - → GND |
+| 능동 버저 모듈 (LOW 트리거) | VCC → 3.3V, I/O → GPIO27, GND → GND |
 | SSD1306 OLED | VCC → 3.3V, GND → GND, SDA → GPIO2, SCL → GPIO3 |
-| 팬 서보 SG90 | 신호 → GPIO12, 전원 → 별도 5V |
-| 틸트 서보 SG90 | 신호 → GPIO13, 전원 → 별도 5V |
+| 팬 서보 MG90S | 신호(주황) → GPIO12, 빨강 → 별도 5V, 갈색 → GND |
+| 틸트 서보 MG90S | 신호(주황) → GPIO13, 빨강 → 별도 5V, 갈색 → GND |
 | 로지텍 C270 | USB |
 
 주의할 점:
@@ -32,17 +32,26 @@ PIR 센서가 움직임을 감지하면 웹캠을 켜서 사람인지 확인하�
 - 서보 전원은 Pi의 5V 핀에서 뽑지 말고 별도 5V를 쓴다. 서보가 움직일 때 전류가 튀어 Pi가 재부팅될 수 있다.
 - 별도 전원의 GND와 Pi의 GND는 반드시 서로 연결한다.
 - HC-SR501의 OUT 전압이 3.3V인지 처음에 멀티미터로 확인한다.
+- OLED 모듈마다 핀 순서(GND/VCC 위치)가 다르니 핀 옆에 인쇄된 글자를 보고 꽂는다.
+- 서보 혼을 끼우기 전에 프로그램을 한 번 실행해서 서보를 90도로 맞춘다. (시작할 때 자동으로 정면을 본다)
 
 ## 라즈베리파이 설치
 
 ```bash
 sudo apt update
-sudo apt install -y python3-venv python3-opencv python3-flask python3-gpiozero python3-lgpio python3-pigpio pigpio python3-pil i2c-tools
+sudo apt install -y python3-venv python3-opencv python3-flask python3-gpiozero python3-lgpio python3-pigpio pigpio python3-pil i2c-tools opencv-data
 sudo raspi-config nonint do_i2c 0
 sudo systemctl enable --now pigpiod
 ```
 
-`pigpio` 패키지가 없다고 나오면 Pi OS 버전 문제일 수 있다. 서보는 추가 과제이므로 없어도 기본 기능은 동작한다.
+`pigpio` 패키지가 없다고 나오면 Pi OS 버전 문제일 수 있다. 그때는 apt 명령에서 `python3-pigpio pigpio`를 빼고 설치한 뒤,
+하드웨어 PWM을 켜면 프로그램이 자동으로 그쪽을 쓴다. `/boot/firmware/config.txt` 맨 아래에 다음 줄을 넣고 재부팅한다.
+
+```
+dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
+```
+
+`ls /sys/class/pwm/`에 `pwmchip0`이 보이면 정상이다. 둘 다 안 되면 서보 없이 기본 기능만 동작한다.
 
 ```bash
 cd access_monitor
@@ -97,3 +106,6 @@ python main.py --sim
 | 추적이 느리다 | `KP_DEG_PER_PIXEL` 증가 |
 | 사람이 지나갔는데 놓친다 | `CAMERA_WARMUP_FRAMES`, `MOTION_LEARN_FRAMES` 감소, 또는 `USE_MOTION_FILTER = False` |
 | 서보 끝에서 소리가 난다 | `SERVO_MIN_PULSE_US`, `SERVO_MAX_PULSE_US` 범위 축소 |
+| 버저가 계속 울리거나 반대로 동작한다 | `BUZZER_ACTIVE_HIGH` 값을 반대로 바꾸고, 버저 VCC가 3.3V인지 확인 |
+| OLED가 안 켜지고 `i2cdetect`에 3d가 보인다 | `OLED_I2C_ADDRESS = 0x3D` |
+| 대기 중 틸트 서보가 웅웅거린다 | `HOLD_TILT_WHEN_IDLE = False` (카메라가 처지지 않을 때만) |

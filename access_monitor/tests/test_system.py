@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config
 import database
 import hardware
+import live
 import tracker
 import vision
 from monitor import AccessMonitor
@@ -32,7 +33,7 @@ class TempStorage(unittest.TestCase):
         self._dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._dir.cleanup)
         root = Path(self._dir.name)
-        for name, value in (("DB_PATH", root / "t.db"), ("SNAPSHOT_DIR", root / "snap")):
+        for name, value in (("DB_PATH", root / "t.db"), ("SNAPSHOT_DIR", root / "snap"), ("LIVE_DIR", root / "live")):
             patcher = mock.patch.object(config, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -57,12 +58,89 @@ class DatabaseTest(TempStorage):
         self.assertEqual(daily[0]["date"], "2026-11-01")
 
 
+class PirTest(unittest.TestCase):
+    def make(self, high):
+        sensor = types.SimpleNamespace(motion_detected=high, when_motion=None, close=lambda: None)
+        fake = types.SimpleNamespace(MotionSensor=lambda pin: sensor)
+        with mock.patch.dict(sys.modules, {"gpiozero": fake}):
+            return hardware.PirSensor(pin=17), sensor
+
+    def test_rising_edge_triggers(self):
+        pir, sensor = self.make(high=False)
+        sensor.when_motion()  # gpiozero가 LOW→HIGH에서 부르는 콜백
+        self.assertTrue(pir.wait_for_trigger(0))
+        self.assertFalse(pir.wait_for_trigger(0))
+
+    def test_already_high_still_triggers(self):
+        # 기다리기 시작할 때 이미 HIGH면 엣지가 없어도 감지로 본다.
+        pir, _ = self.make(high=True)
+        self.assertTrue(pir.wait_for_trigger(0))
+
+
+class FakeSMBus:
+    """smbus2.SMBus 흉내. 0x3F에만 장치가 있다고 가정하고, 보낸 바이트를 기록한다."""
+
+    def __init__(self, bus):
+        self.writes = []
+        self.closed = False
+
+    def write_byte(self, address, value):
+        if address != 0x3F:
+            raise OSError(121, "Remote I/O error")
+        self.writes.append(value)
+
+    def close(self):
+        self.closed = True
+
+
+def decode_lcd_bytes(writes):
+    """E 펄스(HIGH->LOW)로 전달된 4비트 두 개를 합쳐 (RS, 값) 목록으로 되돌린다."""
+    nibbles = [(v & 0x01, v & 0xF0) for v in writes if v & 0x04]
+    return [(rs, hi | (lo >> 4)) for (rs, hi), (_, lo) in zip(nibbles[0::2], nibbles[1::2])]
+
+
+class LcdTest(unittest.TestCase):
+    def make(self):
+        fake = types.SimpleNamespace(SMBus=FakeSMBus)
+        with mock.patch.dict(sys.modules, {"smbus2": fake}), mock.patch.object(hardware.time, "sleep"):
+            lcd = hardware.LcdDisplay(addresses=(0x27, 0x3F))
+        lcd._lcd._bus.writes.clear()
+        return lcd
+
+    def text_written(self, lcd):
+        return "".join(chr(v) for rs, v in decode_lcd_bytes(lcd._lcd._bus.writes) if rs)
+
+    def test_tries_next_address_and_pads_lines(self):
+        lcd = self.make()
+        self.assertEqual(lcd._lcd._address, 0x3F)
+        with mock.patch.object(hardware.time, "sleep"):
+            lcd.show("ALERT", 3)
+        self.assertEqual(self.text_written(lcd), "Status: ALERT   Today : 3       ")
+        commands = [v for rs, v in decode_lcd_bytes(lcd._lcd._bus.writes) if not rs]
+        self.assertEqual(commands, [0x80, 0xC0])  # 1줄 맨 앞, 2줄 맨 앞
+
+    def test_rewrites_only_changed_lines(self):
+        lcd = self.make()
+        with mock.patch.object(hardware.time, "sleep"):
+            lcd.show("NORMAL", 3)
+            lcd._lcd._bus.writes.clear()
+            lcd.show("ALERT", 3)
+            self.assertEqual(self.text_written(lcd), "Status: ALERT   ")  # 2줄은 그대로라 다시 안 쓴다.
+            lcd.close()
+        self.assertTrue(lcd._lcd._bus.closed)
+
+    def test_missing_lcd_falls_back(self):
+        with mock.patch.object(config, "DISPLAY_TYPE", "lcd"), \
+                mock.patch.object(hardware, "LcdDisplay", side_effect=RuntimeError("no lcd")):
+            self.assertIsInstance(hardware.create_display(), hardware.NullDisplay)
+
+
 class TrackerTest(unittest.TestCase):
     def setUp(self):
         self.calls = []
         servos = types.SimpleNamespace(
             set_angles=lambda pan, tilt: self.calls.append((pan, tilt)),
-            release=lambda: self.calls.append("release"),
+            release=lambda keep_tilt=False: self.calls.append(("release", keep_tilt)),
         )
         self.tracker = tracker.PanTiltTracker(servos)
 
@@ -87,14 +165,15 @@ class TrackerTest(unittest.TestCase):
 
     def test_pan_direction_follows_setting(self):
         self.tracker.update(600, 240, 640, 480)
-        expected = config.HOME_ANGLE + tracker.axis_step(280) * config.PAN_DIRECTION
+        expected = config.PAN_HOME + tracker.axis_step(280) * config.PAN_DIRECTION
         self.assertAlmostEqual(self.tracker.pan, expected)
-        self.assertEqual(self.tracker.tilt, config.HOME_ANGLE)
+        self.assertEqual(self.tracker.tilt, config.TILT_HOME)
 
     def test_go_home_releases(self):
         self.tracker.update(600, 240, 640, 480)
         self.tracker.go_home(settle_seconds=0)
-        self.assertEqual(self.calls[-2:], [(config.HOME_ANGLE, config.HOME_ANGLE), "release"])
+        self.assertEqual(self.calls[-2:], [(config.PAN_HOME, config.TILT_HOME),
+                                           ("release", config.HOLD_TILT_WHEN_IDLE)])
 
 
 class ServoTest(unittest.TestCase):
@@ -115,8 +194,42 @@ class ServoTest(unittest.TestCase):
 
     def test_missing_pigpiod_falls_back(self):
         fake_pi = mock.Mock(connected=False)
-        with mock.patch.dict(sys.modules, {"pigpio": types.SimpleNamespace(pi=lambda: fake_pi)}):
+        with mock.patch.dict(sys.modules, {"pigpio": types.SimpleNamespace(pi=lambda: fake_pi)}), \
+                mock.patch.object(hardware, "HardwarePwmServos", side_effect=RuntimeError("no pwm")):
             self.assertIsInstance(hardware.create_servos(), hardware.NullServos)
+
+    def test_pigpio_keeps_tilt_when_asked(self):
+        fake_pi = mock.Mock(connected=True)
+        with mock.patch.dict(sys.modules, {"pigpio": types.SimpleNamespace(pi=lambda: fake_pi)}):
+            servos = hardware.PigpioServos(pan_pin=12, tilt_pin=13)
+        servos.release(keep_tilt=True)
+        fake_pi.set_servo_pulsewidth.assert_called_once_with(12, 0)
+
+    def test_hardware_pwm_writes_sysfs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            chip = Path(folder)
+            (chip / "export").write_text("")
+            for channel in (0, 1):  # 커널이 export 때 만들어 주는 폴더를 미리 만들어 둔다.
+                (chip / f"pwm{channel}").mkdir()
+            servos = hardware.HardwarePwmServos(pan_pin=12, tilt_pin=13, chip_dir=chip)
+            read = lambda ch, name: (chip / f"pwm{ch}" / name).read_text()
+            self.assertEqual((read(0, "period"), read(0, "enable")), ("20000000", "1"))
+            servos.set_angles(0, 180)
+            self.assertEqual(read(0, "duty_cycle"), str(config.SERVO_MIN_PULSE_US * 1000))
+            self.assertEqual(read(1, "duty_cycle"), str(config.SERVO_MAX_PULSE_US * 1000))
+            servos.release(keep_tilt=True)
+            self.assertEqual((read(0, "duty_cycle"), read(1, "duty_cycle")),
+                             ("0", str(config.SERVO_MAX_PULSE_US * 1000)))
+            # 다른 프로그램이 출력을 꺼도, 다음 각도를 보낼 때 다시 켠다.
+            (chip / "pwm0" / "enable").write_text("0")
+            servos.set_angles(90, 90)
+            self.assertEqual(read(0, "enable"), "1")
+            servos.close()
+            self.assertEqual(read(1, "enable"), "0")
+
+    def test_hardware_pwm_rejects_other_pins(self):
+        with self.assertRaises(RuntimeError):
+            hardware.HardwarePwmServos(pan_pin=18, tilt_pin=13, chip_dir=Path("."))
 
 
 def frame_with_block(x):
@@ -252,6 +365,13 @@ class MonitorTest(TempStorage):
         self.assertFalse(self.build(FakeCamera(), FakeMotion(False), detector).handle_trigger())
         self.assertEqual(detector.calls, 0)
 
+    def test_detector_runs_periodically_without_motion(self):
+        # 가만히 서 있는 사람: 움직임이 없어도 FORCE_DETECT_SECONDS마다 검출을 돌린다.
+        detector = FakeDetector(hits=1)
+        with mock.patch.object(config, "FORCE_DETECT_SECONDS", 0.02):
+            self.assertTrue(self.build(FakeCamera(), FakeMotion(False), detector).handle_trigger())
+        self.assertGreaterEqual(detector.calls, 1)
+
     def test_detector_runs_when_filter_disabled(self):
         detector = FakeDetector(hits=1)
         with mock.patch.object(config, "USE_MOTION_FILTER", False):
@@ -296,6 +416,44 @@ class MonitorTest(TempStorage):
         self.assertEqual(len(database.recent_events()), 1)
 
 
+class LiveTest(TempStorage):
+    def test_frame_and_state_are_written(self):
+        view = live.LiveView(interval=0)
+        view.set_status("CHECKING", camera_on=True)
+        view.frame(np.zeros((480, 640, 3), np.uint8), Detection(10, 10, 50, 100), pan=40, tilt=mock.Mock())
+        self.assertTrue(view.frame_path.read_bytes().startswith(b"\xff\xd8"))  # JPEG
+        state = live.read_state()
+        self.assertEqual((state["status"], state["camera_on"], state["person"], state["pan"], state["tilt"]),
+                         ("CHECKING", True, True, 40.0, None))
+
+    def test_frames_are_throttled(self):
+        view = live.LiveView(interval=60)
+        view.frame(np.zeros((48, 64, 3), np.uint8))
+        first = view.frame_path.stat().st_mtime_ns
+        view.frame(np.full((48, 64, 3), 255, np.uint8))
+        self.assertEqual(view.frame_path.stat().st_mtime_ns, first)
+
+    def test_stale_or_missing_state_means_off(self):
+        self.assertEqual(live.read_state()["status"], "OFF")
+        live.LiveView().set_status("NORMAL")
+        with mock.patch.object(config, "LIVE_STALE_SECONDS", -1):
+            self.assertEqual(live.read_state()["status"], "OFF")
+
+    def test_monitor_shares_frames_and_turns_camera_off(self):
+        view = live.LiveView(interval=0)
+        tracker = mock.Mock(pan=50.0, tilt=170.0)
+        tracker.update.return_value = True
+        with mock.patch.object(config, "DETECT_WINDOW_SECONDS", 0.1), \
+                mock.patch.object(config, "TRACK_LOST_SECONDS", 0.05), \
+                mock.patch.object(config, "MAX_EVENT_SECONDS", 0.3):
+            monitor = AccessMonitor(mock.Mock(), FakeCamera(), FakeMotion(), FakeDetector(hits=3), tracker,
+                                    mock.Mock(), mock.Mock(), threading.Event(), live=view)
+            self.assertTrue(monitor.handle_trigger())
+        state = live.read_state()
+        self.assertTrue(view.frame_path.exists())
+        self.assertEqual((state["status"], state["camera_on"], state["pan"]), ("NORMAL", False, 50.0))
+
+
 class DashboardTest(TempStorage):
     def setUp(self):
         super().setUp()
@@ -321,6 +479,19 @@ class DashboardTest(TempStorage):
     def test_snapshot_cannot_escape_folder(self):
         config.SNAPSHOT_DIR.mkdir(parents=True)
         self.assertEqual(self.client.get("/snapshots/../t.db").status_code, 404)
+
+    def test_live_endpoints(self):
+        self.assertEqual(self.client.get("/api/live").get_json()["status"], "OFF")
+        self.assertEqual(self.client.get("/live/frame.jpg").status_code, 404)
+        view = live.LiveView(interval=0)
+        view.set_status("ALERT", camera_on=True)
+        view.frame(np.zeros((48, 64, 3), np.uint8))
+        data = self.client.get("/api/live").get_json()
+        self.assertEqual((data["status"], data["camera_on"]), ("ALERT", True))
+        response = self.client.get("/live/frame.jpg")
+        self.assertEqual((response.status_code, response.mimetype), (200, "image/jpeg"))
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        response.close()
 
     def test_index_page(self):
         response = self.client.get("/")

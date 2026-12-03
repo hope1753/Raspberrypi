@@ -1,0 +1,21 @@
+# Python / 가상 환경
+.venv/
+__pycache__/
+*.pyc
+
+# 기말프로젝트 실행 중 생기는 파일 (DB, 스냅샷, 실시간 화면, 모델)
+access_monitor/events.db
+access_monitor/snapshots/
+access_monitor/live/
+access_monitor/models/
+
+# 실습 7: 교수님 저장소 복제본(별도 git 저장소)과 큰 임시 파일
+src/lab_07/mep-cctv/
+src/lab_07/pi_bundle/
+src/lab_07/tvmpkg/
+src/lab_07/tvmpkg.Dockerfile
+src/lab_07/ort_nuget/
+src/lab_07/*.log
+
+# scp 경로를 잘못 입력해서 생긴 폴더
+admin@*

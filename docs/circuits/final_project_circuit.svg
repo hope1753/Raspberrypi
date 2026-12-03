@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1160" viewBox="0 0 1000 1160" font-family="'Malgun Gothic','Noto Sans KR',sans-serif">
+<rect width="1000" height="1160" fill="#ffffff"/>
+<text x="30" y="40" font-size="22" font-weight="700" fill="#1f2937">기말프로젝트 회로 구성 - 출입감지 및 추적 시스템</text>
+<text x="30" y="66" font-size="13" fill="#6b7280" text-anchor="start" font-weight="400">핀 번호는 access_monitor/config.py와 같다. 괄호 안은 40핀 헤더의 물리 핀 번호다.</text>
+<rect x="30" y="85" width="940" height="425" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="46" y="113" font-size="16" fill="#1f2937" text-anchor="start" font-weight="700">기본 과제: 감지 · 촬영 · 알림</text>
+<rect x="110" y="150" width="140" height="120" rx="6" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="180.0" y="140" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">HC-SR501 PIR</text>
+<path d="M250 175 L274 175" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="242" y="180" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">VCC</text>
+<path d="M250 210 L274 210" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="242" y="215" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">OUT</text>
+<path d="M250 245 L274 245" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="242" y="250" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">GND</text>
+<path d="M274 175 L534 175" fill="none" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="175" r="5" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<text x="551" y="180" font-size="14" fill="#ea580c" text-anchor="start" font-weight="700">5V (핀 2)</text>
+<path d="M274 210 L534 210" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="210" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="551" y="215" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">GPIO17 (핀 11)</text>
+<path d="M274 245 L314 245" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<path d="M314 245 L314 257" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<line x1="302" y1="257" x2="326" y2="257" stroke="#1f2937" stroke-width="2"/>
+<line x1="306" y1="262" x2="322" y2="262" stroke="#1f2937" stroke-width="2"/>
+<line x1="310" y1="267" x2="318" y2="267" stroke="#1f2937" stroke-width="2"/>
+<text x="314" y="287" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="400">GND</text>
+<text x="110" y="310" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">OUT은 3.3V 신호라 분압 없이 연결한다. 전원 투입 후 약 1분은 안정화 시간이다.</text>
+<rect x="110" y="350" width="140" height="100" rx="6" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="180.0" y="340" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">능동 버저 모듈 (LOW 트리거)</text>
+<path d="M250 370 L274 370" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="242" y="375" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">VCC</text>
+<path d="M250 400 L274 400" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="242" y="405" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">I/O</text>
+<path d="M250 430 L274 430" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="242" y="435" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">GND</text>
+<path d="M274 370 L534 370" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="370" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2"/>
+<text x="551" y="375" font-size="14" fill="#dc2626" text-anchor="start" font-weight="700">3.3V (핀 17)</text>
+<path d="M274 400 L534 400" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="400" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="551" y="405" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">GPIO27 (핀 13)</text>
+<path d="M274 430 L314 430" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<path d="M314 430 L314 442" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<line x1="302" y1="442" x2="326" y2="442" stroke="#1f2937" stroke-width="2"/>
+<line x1="306" y1="447" x2="322" y2="447" stroke="#1f2937" stroke-width="2"/>
+<line x1="310" y1="452" x2="318" y2="452" stroke="#1f2937" stroke-width="2"/>
+<text x="314" y="472" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="400">GND</text>
+<text x="110" y="498" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">LOW 트리거 모듈은 VCC를 꼭 3.3V에 연결한다. 5V에 연결하면 GPIO가 HIGH여도 버저가 계속 울린다.</text>
+<rect x="690" y="150" width="240" height="120" rx="10" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="810.0" y="180" font-size="16" fill="#1f2937" text-anchor="middle" font-weight="700">로지텍 C270</text>
+<text x="810.0" y="206" font-size="13" fill="#6b7280" text-anchor="middle" font-weight="400">USB 웹캠</text>
+<text x="810.0" y="226" font-size="13" fill="#6b7280" text-anchor="middle" font-weight="400">/dev/video0</text>
+<path d="M810 270 L810 320" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+<rect x="700" y="320" width="220" height="44" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="810" y="348" font-size="13" fill="#2563eb" text-anchor="middle" font-weight="700">Pi USB 2.0 포트 (검은색)</text>
+<text x="700" y="400" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">USB만 연결하면 된다. GPIO 배선 없음.</text>
+<rect x="30" y="530" width="940" height="610" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="46" y="558" font-size="16" fill="#1f2937" text-anchor="start" font-weight="700">추가 과제: OLED 표시 · 팬틸트 추적</text>
+<rect x="110" y="595" width="150" height="160" rx="6" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="185.0" y="585" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">SSD1306 OLED (I2C)</text>
+<path d="M260 620 L284 620" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="625" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">VCC</text>
+<path d="M260 655 L284 655" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="660" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">GND</text>
+<path d="M260 690 L284 690" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="695" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">SCL</text>
+<path d="M260 725 L284 725" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="730" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">SDA</text>
+<path d="M284 620 L534 620" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="620" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2"/>
+<text x="551" y="625" font-size="14" fill="#dc2626" text-anchor="start" font-weight="700">3.3V (핀 1)</text>
+<path d="M284 655 L534 655" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="655" r="5" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="551" y="660" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">GND (핀 9)</text>
+<path d="M284 690 L534 690" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="690" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="551" y="695" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">GPIO3 SCL (핀 5)</text>
+<path d="M284 725 L534 725" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="725" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="551" y="730" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">GPIO2 SDA (핀 3)</text>
+<text x="110" y="785" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">raspi-config에서 I2C를 켜고, i2cdetect -y 1에서 3c가 보이면 정상이다.</text>
+<rect x="730" y="860" width="200" height="90" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+<text x="830" y="890" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">외부 5V 전원</text>
+<text x="830" y="912" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="400">2A 이상 어댑터</text>
+<text x="830" y="932" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="400">또는 5V 보조배터리</text>
+<rect x="110" y="840" width="150" height="105" rx="6" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="185.0" y="830" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">팬 서보 MG90S (좌우)</text>
+<path d="M260 865 L284 865" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="870" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">신호 (주황)</text>
+<path d="M260 895 L284 895" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="900" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">VCC (빨강)</text>
+<path d="M260 925 L284 925" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="930" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">GND (갈색)</text>
+<path d="M284 865 L534 865" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="865" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="551" y="870" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">GPIO12 (핀 32)</text>
+<path d="M284 895 L700 895 L700 905" fill="none" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+<path d="M284 925 L324 925" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<path d="M324 925 L324 937" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<line x1="312" y1="937" x2="336" y2="937" stroke="#1f2937" stroke-width="2"/>
+<line x1="316" y1="942" x2="332" y2="942" stroke="#1f2937" stroke-width="2"/>
+<line x1="320" y1="947" x2="328" y2="947" stroke="#1f2937" stroke-width="2"/>
+<text x="324" y="967" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="400">GND</text>
+<rect x="110" y="1000" width="150" height="105" rx="6" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="185.0" y="990" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">틸트 서보 MG90S (상하)</text>
+<path d="M260 1025 L284 1025" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="1030" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">신호 (주황)</text>
+<path d="M260 1055 L284 1055" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="1060" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">VCC (빨강)</text>
+<path d="M260 1085 L284 1085" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="252" y="1090" font-size="13" fill="#1f2937" text-anchor="end" font-weight="400">GND (갈색)</text>
+<path d="M284 1025 L534 1025" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="539" cy="1025" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="551" y="1030" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">GPIO13 (핀 33)</text>
+<path d="M284 1055 L700 1055 L700 905" fill="none" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+<path d="M284 1085 L324 1085" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<path d="M324 1085 L324 1097" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<line x1="312" y1="1097" x2="336" y2="1097" stroke="#1f2937" stroke-width="2"/>
+<line x1="316" y1="1102" x2="332" y2="1102" stroke="#1f2937" stroke-width="2"/>
+<line x1="320" y1="1107" x2="328" y2="1107" stroke="#1f2937" stroke-width="2"/>
+<text x="324" y="1127" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="400">GND</text>
+<path d="M700 905 L730 905" fill="none" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="700" cy="895" r="4" fill="#1f2937"/>
+<text x="730" y="985" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">외부 전원의 −(GND)는</text>
+<text x="730" y="1003" font-size="12" fill="#ea580c" text-anchor="start" font-weight="700">반드시 Pi의 GND와 연결한다.</text>
+<text x="730" y="1025" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">서보 전원을 Pi 5V 핀에서 뽑으면</text>
+<text x="730" y="1043" font-size="12" fill="#6b7280" text-anchor="start" font-weight="400">서보가 움직일 때 Pi가 재부팅될 수 있다.</text>
+</svg>

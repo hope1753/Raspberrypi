@@ -35,8 +35,8 @@ def axis_step(error_pixels):
 class PanTiltTracker:
     def __init__(self, servos):
         self._servos = servos
-        self.pan = config.HOME_ANGLE
-        self.tilt = config.HOME_ANGLE
+        self.pan = config.PAN_HOME
+        self.tilt = config.TILT_HOME
 
     def update(self, center_x, center_y, frame_width, frame_height):
         """사람 중심 좌표를 받아 서보를 움직인다. 실제로 움직였으면 True."""
@@ -51,9 +51,12 @@ class PanTiltTracker:
         return True
 
     def go_home(self, settle_seconds=0.5):
-        """정면으로 돌아간 뒤 신호를 끊는다. (대기 중 떨림과 소음 방지)"""
-        self.pan = config.HOME_ANGLE
-        self.tilt = config.HOME_ANGLE
+        """정면으로 돌아간 뒤 신호를 끊는다. (대기 중 떨림과 소음 방지)
+
+        틸트는 카메라 무게를 받치고 있어서 설정(HOLD_TILT_WHEN_IDLE)에 따라 신호를 유지한다.
+        """
+        self.pan = config.PAN_HOME
+        self.tilt = config.TILT_HOME
         self._servos.set_angles(self.pan, self.tilt)
         time.sleep(settle_seconds)  # 서보가 도착할 시간을 준다.
-        self._servos.release()
+        self._servos.release(keep_tilt=config.HOLD_TILT_WHEN_IDLE)
