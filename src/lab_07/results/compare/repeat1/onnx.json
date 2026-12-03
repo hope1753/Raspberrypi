@@ -1,0 +1,22 @@
+{
+  "label": "onnx",
+  "backend": "onnx",
+  "simd": false,
+  "peak_rss_mb": 76.74,
+  "video": {
+    "count": 100,
+    "mean_ms": 128.288,
+    "median_ms": 127.073,
+    "p95_ms": 128.865,
+    "min_ms": 126.687,
+    "max_ms": 172.292
+  },
+  "audio": {
+    "count": 50,
+    "mean_ms": 0.096,
+    "median_ms": 0.093,
+    "p95_ms": 0.104,
+    "min_ms": 0.092,
+    "max_ms": 0.139
+  }
+}

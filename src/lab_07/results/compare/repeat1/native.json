@@ -1,0 +1,22 @@
+{
+  "label": "native",
+  "backend": "native",
+  "simd": true,
+  "peak_rss_mb": 87.48,
+  "video": {
+    "count": 100,
+    "mean_ms": 128.2,
+    "median_ms": 128.089,
+    "p95_ms": 128.508,
+    "min_ms": 127.758,
+    "max_ms": 130.84
+  },
+  "audio": {
+    "count": 50,
+    "mean_ms": 0.096,
+    "median_ms": 0.094,
+    "p95_ms": 0.106,
+    "min_ms": 0.093,
+    "max_ms": 0.114
+  }
+}

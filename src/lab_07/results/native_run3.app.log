@@ -1,0 +1,6 @@
+backend      : native (simd=on)
+video source : v4l2:/dev/video0
+audio source : alsa:plughw:CARD=WEBCAM,DEV=0
+mep-cctv listening on http://0.0.0.0:8080/
+WARNING: no --token set; /stream and /status are unauthenticated.
+stopped

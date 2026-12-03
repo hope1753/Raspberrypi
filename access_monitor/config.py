@@ -12,13 +12,21 @@ BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "events.db"          # 이벤트를 저장하는 SQLite 파일
 SNAPSHOT_DIR = BASE_DIR / "snapshots"     # 스냅샷 사진을 저장하는 폴더
 MODEL_DIR = BASE_DIR / "models"           # MobileNet-SSD 모델 파일을 넣는 폴더
+# 대시보드 실시간 화면용 최신 프레임을 두는 곳. /dev/shm은 RAM이라 SD 카드에 쓰지 않는다.
+LIVE_DIR = Path("/dev/shm/access_monitor") if Path("/dev/shm").is_dir() else BASE_DIR / "live"
+LIVE_INTERVAL_SECONDS = 0.2    # 프레임을 공유하는 최소 간격 (초당 최대 5장)
+LIVE_HEARTBEAT_SECONDS = 2.0   # 대기 중에도 이 간격으로 "살아 있음"을 기록한다
+LIVE_STALE_SECONDS = 6.0       # 기록이 이보다 오래되면 감지 프로그램이 꺼진 것으로 본다
 
 # ---------------------------------------------------------------------------
 # GPIO 핀 (모두 BCM 번호. 보드의 물리적 핀 순서와 다르니 주의!)
-# OLED는 I2C 전용 핀을 쓴다: SDA = GPIO2, SCL = GPIO3
+# 표시 장치(LCD/OLED)는 I2C 전용 핀을 쓴다: SDA = GPIO2, SCL = GPIO3
 # ---------------------------------------------------------------------------
 PIR_PIN = 17
 BUZZER_PIN = 27
+# 버저 모듈 중에는 신호가 LOW일 때 우는 것(저전위 트리거)이 있다.
+# 프로그램을 켜자마자 버저가 계속 울리면 False로 바꾼다.
+BUZZER_ACTIVE_HIGH = False  # LOW 트리거 모듈 기준 (HIGH에서 우는 모듈이면 True)
 PAN_SERVO_PIN = 12    # 좌우 서보
 TILT_SERVO_PIN = 13   # 상하 서보
 
@@ -43,6 +51,9 @@ CAMERA_WARMUP_FRAMES = 10
 USE_MOTION_FILTER = True   # False면 모션 검사 없이 바로 사람 검출을 한다.
 MOTION_LEARN_FRAMES = 5    # 배경을 학습하는 데 쓸 프레임 수
 MOTION_MIN_RATIO = 0.01    # 화면의 1% 이상이 움직이면 "모션 있음"으로 본다.
+# 움직임이 없어도 이 간격(초)마다 한 번은 사람 검출을 돌린다.
+# 웹캠을 켤 때 이미 서 있던 사람은 배경으로 학습되어 움직임으로 잡히지 않기 때문이다.
+FORCE_DETECT_SECONDS = 1.0
 
 # ---------------------------------------------------------------------------
 # 사람 검출
@@ -63,19 +74,52 @@ TRIGGER_POLL_SECONDS = 0.5     # 대기 중 종료 요청을 확인하는 간격
 # 팬틸트 추적 (비례 제어)
 # ---------------------------------------------------------------------------
 USE_TRACKING = True
-DEADZONE_PIXELS = 40      # 오차가 이보다 작으면 움직이지 않는다. (떨림 방지)
-KP_DEG_PER_PIXEL = 0.03   # 오차 1픽셀당 몇 도 움직일지. 흔들리면 줄이고, 느리면 키운다.
-MAX_STEP_DEG = 8.0        # 한 번에 움직일 수 있는 최대 각도
+DEADZONE_PIXELS = 30      # 오차가 이보다 작으면 움직이지 않는다. (떨림 방지)
+KP_DEG_PER_PIXEL = 0.07   # 오차 1픽셀당 몇 도 움직일지. 흔들리면 줄이고, 느리면 키운다.
+MAX_STEP_DEG = 15.0       # 한 번에 움직일 수 있는 최대 각도
 # 사람에게서 멀어지는 쪽으로 돈다면 해당 값을 -1 <-> 1 로 바꾼다. (설치 방향에 따라 다름)
 PAN_DIRECTION = -1
 TILT_DIRECTION = 1
-PAN_LIMITS = (20.0, 160.0)    # 팬 각도 범위 (마운트에 부딪히지 않게 조절)
-TILT_LIMITS = (40.0, 140.0)   # 틸트 각도 범위
-HOME_ANGLE = 90.0             # 대기 중 카메라가 바라보는 각도
+# 카메라가 정면을 보는 서보 각도. 혼을 끼운 각도에 따라 90도가 정면이 아닐 수 있다.
+# `python servo_test.py adjust`로 키보드로 맞춘 뒤 save를 입력하면 이 두 줄이 자동으로 바뀐다.
+PAN_HOME = 90.0
+TILT_HOME = 90.0
+# 정면에서 최대 몇 도까지 돌릴지. 브라켓에 부딪히면 줄인다.
+PAN_SWING = 70.0
+TILT_SWING = 50.0
 
-# SG90의 각도별 펄스 폭(마이크로초). 끝에서 "지지직" 소리가 나면 범위를 좁힌다.
+
+def _limits(home, swing):
+    """정면 각도 ± 범위를, 서보가 갈 수 있는 0~180도 안으로 자른다."""
+    return max(0.0, home - swing), min(180.0, home + swing)
+
+
+PAN_LIMITS = _limits(PAN_HOME, PAN_SWING)      # 기본값이면 (20, 160)
+TILT_LIMITS = _limits(TILT_HOME, TILT_SWING)   # 기본값이면 (40, 140)
+# 대기 중에도 틸트 서보에는 신호를 계속 준다. 신호를 끊으면 힘이 빠져서
+# 카메라 무게 때문에 고개가 숙여지고, 다음 감지 때 엉뚱한 곳을 보게 된다.
+# 팬은 무게를 받지 않으므로 대기 중에 신호를 끊어 떨림과 소음을 없앤다.
+HOLD_TILT_WHEN_IDLE = True
+
+# MG90S/SG90의 각도별 펄스 폭(마이크로초). 끝에서 "지지직" 소리가 나면 범위를 좁힌다.
 SERVO_MIN_PULSE_US = 500
 SERVO_MAX_PULSE_US = 2400
+
+# ---------------------------------------------------------------------------
+# 상태 표시 장치 (추가 과제)
+# ---------------------------------------------------------------------------
+# "lcd": I2C 문자 LCD (16x2, 뒷면에 PCF8574 변환 보드)   "oled": SSD1306/SSD1315 OLED
+DISPLAY_TYPE = "lcd"
+# i2cdetect -y 1 에서 보이는 주소. LCD는 보통 0x27, 일부는 0x3F다. 둘 다 차례로 시도한다.
+LCD_I2C_ADDRESSES = (0x27, 0x3F)
+LCD_COLS = 16
+LCD_ROWS = 2
+
+# ---------------------------------------------------------------------------
+# OLED
+# ---------------------------------------------------------------------------
+# i2cdetect -y 1 에서 3d가 보이면 0x3D로 바꾼다.
+OLED_I2C_ADDRESS = 0x3C
 
 # ---------------------------------------------------------------------------
 # 대시보드

@@ -14,6 +14,25 @@
     .event { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid #eee; }
     .event img { width: 96px; height: 72px; object-fit: cover; border-radius: 4px; background: #ddd; }
     .muted { color: #777; font-size: .9rem; }
+    /* 스냅샷 보기: 왼쪽 큰 사진, 아래 썸네일 줄 */
+    .viewer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .viewer-main { position: relative; background: #111; border-radius: 6px; aspect-ratio: 4 / 3;
+                   width: 100%; max-width: 640px; justify-self: center;
+                   display: flex; align-items: center; justify-content: center; color: #bbb; overflow: hidden; }
+    .viewer-main img { width: 100%; height: 100%; object-fit: contain; }
+    .viewer-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { background: #dc2626; color: #fff; border-radius: 4px; padding: 2px 8px; font-size: .8rem; font-weight: bold; }
+    .thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .thumbs button { border: 2px solid transparent; padding: 0; border-radius: 6px; background: none; cursor: pointer; flex: 0 0 auto; }
+    .thumbs button.selected { border-color: #2563eb; }
+    .thumbs img { width: 96px; height: 72px; object-fit: cover; border-radius: 4px; display: block; background: #ddd; }
+    .viewer button.latest { border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+    /* 실시간 화면 */
+    .live-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; margin-right: 6px; }
+    .live-dot.on { background: #16a34a; }
+    .live-dot.alert { background: #dc2626; }
+    .live-info { display: flex; gap: 16px; flex-wrap: wrap; font-size: .95rem; }
   </style>
 </head>
 <body>
@@ -23,6 +42,36 @@
     <h2>오늘 감지</h2>
     <div class="today"><span id="today">-</span>건</div>
     <div class="muted" id="updated"></div>
+  </div>
+
+  <!-- 실시간 화면: PIR이 감지해서 웹캠이 켜져 있는 동안만 영상이 나온다. (평소에는 웹캠이 꺼져 있다) -->
+  <div class="card viewer">
+    <div class="live-head">
+      <h2><span class="live-dot" id="live-dot"></span>실시간 화면</h2>
+      <span class="muted" id="live-age"></span>
+    </div>
+    <div class="viewer-main" id="live-main">연결 중...</div>
+    <div class="live-info">
+      <span>상태: <b id="live-status">-</b></span>
+      <span>사람: <b id="live-person">-</b></span>
+      <span>팬: <b id="live-pan">-</b></span>
+      <span>틸트: <b id="live-tilt">-</b></span>
+    </div>
+  </div>
+
+  <!-- 사람이 들어온 순간의 스냅샷. 기본은 가장 최근 사진이고, 아래 썸네일을 누르면 그 사진을 크게 본다. -->
+  <div class="card viewer">
+    <h2>출입 스냅샷</h2>
+    <div class="viewer-main" id="viewer-main">아직 스냅샷이 없습니다.</div>
+    <div class="viewer-info">
+      <div>
+        <span class="badge" id="viewer-badge" hidden>최신</span>
+        <span id="viewer-time"></span>
+        <span class="muted" id="viewer-place"></span>
+      </div>
+      <button class="latest" id="viewer-latest" type="button" hidden>최신 사진 보기</button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
   </div>
 
   <div class="charts">
@@ -90,6 +139,70 @@
       return row;
     }
 
+    // ---------------- 출입 스냅샷 보기 ----------------
+    // selectedId가 null이면 "최신 사진 따라가기" 상태다. 새 이벤트가 들어오면 자동으로 바뀐다.
+    // 썸네일을 누르면 그 사진에 고정되고, "최신 사진 보기"를 누르면 다시 따라가기 상태가 된다.
+    let selectedId = null;
+    let lastSnapshots = [];
+
+    function snapshotUrl(event) {
+      return "/snapshots/" + encodeURIComponent(event.snapshot);
+    }
+
+    function showSnapshot(event, isLatest) {
+      const main = document.getElementById("viewer-main");
+      const link = document.createElement("a");
+      const image = document.createElement("img");
+      link.href = image.src = snapshotUrl(event);
+      link.target = "_blank";  // 누르면 새 탭에서 원본 크기로 본다.
+      image.alt = "출입 스냅샷 " + event.timestamp;
+      link.appendChild(image);
+      main.replaceChildren(link);
+      document.getElementById("viewer-time").textContent = event.timestamp.replace("T", " ");
+      document.getElementById("viewer-place").textContent = "· 위치: " + (ZONE_NAMES[event.zone] || event.zone);
+      document.getElementById("viewer-badge").hidden = !isLatest;
+      document.getElementById("viewer-latest").hidden = isLatest;
+    }
+
+    function updateViewer(events) {
+      const snapshots = events.filter(event => event.snapshot);
+      lastSnapshots = snapshots;
+      const thumbs = document.getElementById("thumbs");
+      if (snapshots.length === 0) {
+        document.getElementById("viewer-main").textContent = "아직 스냅샷이 없습니다.";
+        thumbs.replaceChildren();
+        return;
+      }
+      // 고정해 둔 사진이 목록에서 밀려나면 다시 최신 사진을 따라간다.
+      let current = snapshots.find(event => event.id === selectedId);
+      if (!current) {
+        selectedId = null;
+        current = snapshots[0];
+      }
+      showSnapshot(current, current === snapshots[0]);
+      thumbs.replaceChildren(...snapshots.slice(0, 12).map(event => {
+        const button = document.createElement("button");
+        const image = document.createElement("img");
+        button.type = "button";
+        button.title = event.timestamp.replace("T", " ");
+        button.className = event.id === current.id ? "selected" : "";
+        image.src = snapshotUrl(event);
+        image.alt = "";
+        image.loading = "lazy";
+        button.appendChild(image);
+        button.addEventListener("click", () => {
+          selectedId = event.id === snapshots[0].id ? null : event.id;
+          updateViewer(lastSnapshots);
+        });
+        return button;
+      }));
+    }
+
+    document.getElementById("viewer-latest").addEventListener("click", () => {
+      selectedId = null;
+      updateViewer(lastSnapshots);
+    });
+
     async function refresh() {
       try {
         const response = await fetch("/api/summary");
@@ -98,6 +211,7 @@
         document.getElementById("today").textContent = data.today;
         document.getElementById("updated").textContent = "마지막 갱신: " + new Date().toLocaleTimeString();
         updateCharts(data);
+        updateViewer(data.events);
         const list = document.getElementById("events");
         list.replaceChildren(...data.events.map(eventRow));
         if (data.events.length === 0) list.textContent = "아직 기록된 이벤트가 없습니다.";
@@ -105,6 +219,48 @@
         document.getElementById("updated").textContent = "서버에 연결할 수 없습니다.";
       }
     }
+
+    // ---------------- 실시간 화면 ----------------
+    // 0.4초마다 상태를 묻고, 웹캠이 켜져 있으면 최신 프레임을 다시 받는다.
+    // 이전 프레임을 다 받기 전에는 새로 요청하지 않아서 느린 네트워크에서도 요청이 쌓이지 않는다.
+    const STATUS_NAMES = { WARMUP: "PIR 안정화 중", NORMAL: "대기 중", CHECKING: "사람 확인 중",
+                           ALERT: "사람 감지", STARTING: "시작 중", OFF: "감지 프로그램 꺼짐" };
+    const liveImage = document.createElement("img");
+    liveImage.alt = "실시간 화면";
+    let liveLoading = false;
+    let liveShowingImage = false;
+    liveImage.onload = liveImage.onerror = () => { liveLoading = false; };
+
+    function setText(id, text) { document.getElementById(id).textContent = text; }
+
+    async function refreshLive() {
+      try {
+        const response = await fetch("/api/live", { cache: "no-store" });
+        const state = await response.json();
+        const main = document.getElementById("live-main");
+        const dot = document.getElementById("live-dot");
+        setText("live-status", STATUS_NAMES[state.status] || state.status);
+        setText("live-person", state.camera_on ? (state.person ? "있음" : "없음") : "-");
+        setText("live-pan", state.pan === null ? "-" : state.pan + "°");
+        setText("live-tilt", state.tilt === null ? "-" : state.tilt + "°");
+        setText("live-age", state.age === null ? "" : "갱신 " + state.age + "초 전");
+        dot.className = "live-dot" + (state.camera_on ? (state.status === "ALERT" ? " alert" : " on") : "");
+        if (state.camera_on) {
+          if (!liveShowingImage) { main.replaceChildren(liveImage); liveShowingImage = true; }
+          if (!liveLoading) { liveLoading = true; liveImage.src = "/live/frame.jpg?t=" + Date.now(); }
+        } else {
+          liveShowingImage = false;
+          main.textContent = state.status === "OFF"
+            ? "감지 프로그램(main.py)이 실행 중이 아닙니다."
+            : "카메라 꺼짐 - PIR이 움직임을 감지하면 켜집니다.";
+        }
+      } catch (error) {
+        setText("live-status", "서버 연결 끊김");
+      }
+    }
+
+    refreshLive();
+    setInterval(refreshLive, 400);
 
     refresh();
     setInterval(refresh, 5000);  // 5초마다 새 데이터를 가져온다.

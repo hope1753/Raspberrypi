@@ -159,7 +159,11 @@ def _find_haar_file():
     # pip로 설치하면 cv2.data에 경로가 있고, apt로 설치하면 아래 폴더에 있다.
     if hasattr(cv2, "data"):
         return Path(cv2.data.haarcascades) / name
-    return Path("/usr/share/opencv4/haarcascades") / name
+    # apt의 python3-opencv에는 이 파일이 없고 opencv-data 패키지에 들어 있다.
+    for folder in ("/usr/share/opencv4/haarcascades", "/usr/share/opencv/haarcascades"):
+        if (Path(folder) / name).exists():
+            return Path(folder) / name
+    raise RuntimeError(f"{name} 파일이 없습니다. sudo apt install opencv-data 로 설치하세요")
 
 
 def _largest(people):

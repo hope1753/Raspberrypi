@@ -20,6 +20,7 @@ import cv2
 
 import config
 import database
+from live import NullLive
 from vision import center_of, draw_detection, zone_of
 
 log = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ STATUS_ALERT = "ALERT"
 class AccessMonitor:
     """부품들을 받아서 정해진 순서대로 움직이는 지휘자 역할의 클래스."""
 
-    def __init__(self, pir, camera, motion_filter, detector, tracker, buzzer, display, stop_event):
+    def __init__(self, pir, camera, motion_filter, detector, tracker, buzzer, display, stop_event, live=None):
         self._pir = pir
         self._camera = camera
         self._motion = motion_filter
@@ -41,12 +42,18 @@ class AccessMonitor:
         self._buzzer = buzzer
         self._display = display
         self._stop = stop_event
+        self._live = live or NullLive()  # 대시보드 실시간 화면
 
     def wait_for_warmup(self, seconds):
         """PIR 센서가 안정될 때까지 기다린 뒤, 그동안의 오감지를 지운다."""
         log.info("PIR 안정화 대기 중: %d초", seconds)
         self._display.show("WARMUP", database.count_on())
-        self._stop.wait(seconds)
+        self._live.set_status("WARMUP", camera_on=False)
+        deadline = time.monotonic() + seconds
+        while not self._stop.wait(min(1.0, max(0.0, deadline - time.monotonic()))):
+            if time.monotonic() >= deadline:
+                break
+            self._live.heartbeat()
         self._pir.clear()
 
     def run(self):
@@ -55,6 +62,7 @@ class AccessMonitor:
         log.info("대기 중: PIR 감지를 기다립니다")
         while not self._stop.is_set():
             # 짧게 나눠서 기다리는 이유는 Ctrl+C를 눌렀을 때 바로 끝내기 위해서다.
+            self._live.heartbeat()
             if self._pir.wait_for_trigger(config.TRIGGER_POLL_SECONDS):
                 log.info("PIR 감지: 웹캠을 켭니다")
                 self.handle_trigger()
@@ -66,6 +74,7 @@ class AccessMonitor:
         if not self._camera.open():
             self._show(STATUS_NORMAL)
             return False
+        self._live.set_status(STATUS_CHECKING, camera_on=True)
 
         self._motion.reset()  # 지난번 배경은 조명이 달라졌을 수 있으니 새로 배운다.
         moved = False
@@ -80,25 +89,35 @@ class AccessMonitor:
         finally:
             # 중간에 에러가 나도 웹캠은 반드시 끄고, 서보도 원위치로 돌린다.
             self._camera.close()
+            self._live.set_status(self._live_status(), camera_on=False)
             if moved:
                 self._tracker.go_home()
             self._show(STATUS_NORMAL)
 
     def _look_for_person(self):
         """정해진 시간 동안 사람을 찾는다. 찾으면 (프레임, 검출 결과), 못 찾으면 (None, None)."""
-        deadline = time.monotonic() + config.DETECT_WINDOW_SECONDS
+        started = time.monotonic()
+        deadline = started + config.DETECT_WINDOW_SECONDS
+        last_detect = started  # 웹캠을 켠 직후에는 모션 필터가 배경을 배우는 중이라 바로 돌리지 않는다.
         while time.monotonic() < deadline and not self._stop.is_set():
             frame = self._camera.read()
             if frame is None:
                 log.warning("프레임을 읽을 수 없습니다")
                 break
+            self._live.frame(frame)
 
             # 1차 필터: 움직임이 있는 프레임만 무거운 사람 검출기로 넘긴다.
+            # 다만 움직임이 없어도 FORCE_DETECT_SECONDS마다 한 번은 검출한다.
+            # (웹캠을 켤 때 이미 서 있던 사람은 배경으로 학습되어 움직임으로 잡히지 않는다)
+            now = time.monotonic()
             if config.USE_MOTION_FILTER and not self._motion.has_motion(frame):
-                continue
+                if now - last_detect < config.FORCE_DETECT_SECONDS:
+                    continue
+            last_detect = now
 
             person = self._detector.detect(frame)
             if person is not None:
+                self._live.frame(frame, person)
                 return frame, person
         return None, None
 
@@ -147,6 +166,8 @@ class AccessMonitor:
                 break
 
             person = self._detector.detect(frame)
+            self._live.frame(frame, person, getattr(self._tracker, "pan", None),
+                             getattr(self._tracker, "tilt", None))
             if person is None:
                 continue
 
@@ -159,3 +180,7 @@ class AccessMonitor:
 
     def _show(self, status):
         self._display.show(status, database.count_on())
+        self._live.set_status(status)
+
+    def _live_status(self):
+        return getattr(self._live, "status", STATUS_NORMAL)
